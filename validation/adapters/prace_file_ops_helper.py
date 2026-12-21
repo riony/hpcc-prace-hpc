@@ -12,6 +12,8 @@ import re
 import stat
 import sys
 
+sys.dont_write_bytecode = True  # Keep actor-owned, pinned installations unchanged.
+
 try:
     from .file_discovery import discover, inventory
     from . import slurm_smoke, researcher_workflow
@@ -32,6 +34,51 @@ EXPECTED_FINAL = {
 }
 
 MAX_RPC_BYTES = 32768
+
+
+POLICY_NAME = 'installation.json'
+POLICY_SCHEMA = 'prace.helper-installation.v1'
+
+
+def validate_policy(policy):
+    keys = {'schema', 'identity', 'uid', 'workspace_root', 'source_revision'}
+    if (not isinstance(policy, dict) or set(policy) != keys
+            or policy['schema'] != POLICY_SCHEMA or policy['identity'] != 'syn-alice'
+            or type(policy['uid']) is not int or policy['uid'] != 30001
+            or not isinstance(policy['source_revision'], str)
+            or not re.fullmatch(r'[a-f0-9]{40}', policy['source_revision'])):
+        raise ValueError('invalid helper installation policy')
+    root = policy['workspace_root']
+    if (not isinstance(root, str) or not re.fullmatch(r'/home/syn-alice/\.prace-[A-Za-z0-9_.-]+', root)
+            or '..' in Path(root).parts):
+        raise ValueError('dedicated private Alice workspace root required')
+    return policy
+
+
+def policy_sha256(policy):
+    return hashlib.sha256(json.dumps(policy, sort_keys=True, separators=(',', ':'),
+                                    ensure_ascii=True).encode()).hexdigest()
+
+
+def load_installed_policy():
+    """Load actor-owned installation configuration, never a claim of attestation."""
+    global ALLOWED_ROOTS
+    path = Path(__file__).with_name(POLICY_NAME)
+    if not path.exists() and not path.is_symlink():
+        return None  # Legacy fixed smoke installation.
+    info = path.lstat()
+    parent = path.parent.lstat()
+    if (any(p.is_symlink() for p in (path, *path.parents)) or not stat.S_ISREG(info.st_mode)
+            or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o400
+            or parent.st_uid != os.getuid() or stat.S_IMODE(parent.st_mode) != 0o700
+            or info.st_size > 4096 or os.getuid() != 30001
+            or pwd.getpwuid(os.getuid()).pw_name != 'syn-alice'):
+        raise ValueError('unsafe helper installation policy file')
+    policy = validate_policy(json.loads(path.read_text()))
+    if path.parent.name != policy['source_revision']:
+        raise ValueError('policy revision differs from installed directory')
+    ALLOWED_ROOTS = (policy['workspace_root'],)
+    return policy
 
 
 def helper_digests() -> dict[str, str]:
@@ -116,6 +163,8 @@ def _mkdir_readable(path: Path, *, parents: bool = False, exist_ok: bool = False
 
 
 def _under_root(path: Path) -> None:
+    if 'REPLACE_WITH_' in str(path):
+        raise ValueError('workspace placeholders must be configured')
     resolved = path.resolve()
     text = str(resolved)
     if not any(text == root or text.startswith(root + "/") for root in ALLOWED_ROOTS):
@@ -195,7 +244,9 @@ def _rpc() -> int:
         if params:
             raise ValueError("capabilities takes no parameters")
         print(json.dumps({"protocol": "prace.helper.v2", "identity": pwd.getpwuid(os.getuid()).pw_name,
-                          "uid": os.getuid(), "helper_digests": helper_digests()}))
+                          "uid": os.getuid(), "helper_digests": helper_digests(),
+                          "installation_sha256": policy_sha256(load_installed_policy())
+                          if Path(__file__).with_name(POLICY_NAME).exists() else None}))
         return 0
     if operation in {"prepare", "inventory", "finish", "reset", "observe"}:
         if set(params) != {"workspace"} or not isinstance(params["workspace"], str):
@@ -323,6 +374,7 @@ def main(argv: list[str]) -> int:
         return 2
     kind = argv[1]
     try:
+        load_installed_policy()
         if kind == "rpc":
             return _rpc()
         if kind == "reset":

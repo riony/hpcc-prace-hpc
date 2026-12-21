@@ -9,7 +9,6 @@ from __future__ import annotations
 import argparse
 from contextlib import contextmanager
 import hashlib
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -21,18 +20,29 @@ import sys
 import tempfile
 import threading
 import time
+import types
 from urllib.parse import urlsplit
 
+# Every harness module a campaign runs is imported here, before its source pin, not imported
+# from the checkout later; the window tool is compiled below for the same reason.
+from harness import source_pin as SP
+from harness.agent_trace import project_trace
 from harness.continuous_store import Journal, session_directory, status, sync_directory
 from harness.nemo_config import NAT_VERSION, workflow_config
 from harness.runner import ROOT, stop_process
 from harness.scenario import load_ssh
+from harness.scenario_run import ssh_adapter
 from validation.adapters import prace_permission_helper as H
 from validation.contracts import canonical_json, require, sha256_json, validate_scenario
 from validation.replay import AdapterResult
 from validation.trace import read_events, validate_cluster_correlations
 from validation.tracer.service import TracerService
 from validation.tracer.protocol import decode_line, encode
+
+# The common window tool's code, compiled once at import. Each ownership() executes it into a
+# fresh module (its module-level settings come from the environment at that time).
+WINDOW_TOOL = ROOT / 'infra/tools/slurm-window.py'
+WINDOW_CODE = compile(WINDOW_TOOL.read_bytes(), str(WINDOW_TOOL), 'exec', dont_inherit=True)
 
 KEYS = {'schema', 'session_id', 'scenario', 'run_root', 'ssh_config', 'policy_file', 'lease_id', 'baseline_id',
         'nat_python', 'model', 'base_url', 'key_file', 'duration_seconds', 'attempt_seconds', 'interval_seconds',
@@ -201,7 +211,6 @@ class PhysicalBackend:
         self.inventory_count = 0
 
     def call(self, role, operation, payload, timeout=30):
-        from harness.scenario_run import ssh_adapter
         row = self.roles[role]
         adapter = ssh_adapter(row)
         command = adapter._ssh_base()
@@ -229,8 +238,8 @@ class PhysicalBackend:
     def ownership(self):
         # Reuse the deployed shared operation flock for the WHOLE campaign,
         # not a check-then-act local-only lock. Acquisition remains the operator's.
-        spec = importlib.util.spec_from_file_location('continuous_window', ROOT / 'infra/tools/slurm-window.py')
-        window = importlib.util.module_from_spec(spec); spec.loader.exec_module(window)
+        window = types.ModuleType('continuous_window'); window.__file__ = str(WINDOW_TOOL)
+        exec(WINDOW_CODE, window.__dict__)
         login = window.login
         window.login = lambda argv, timeout=120: login(argv, timeout=min(timeout, 10))
         self.window = window
@@ -463,9 +472,9 @@ def run_campaign(config, policy, directory, backend, key, *, driver=run_model, h
                     require(os.statvfs(directory).f_bavail * os.statvfs(directory).f_frsize >= config['min_free_bytes'], 'disk floor')
                     backend.check()
                     if config.get('_revision'):
-                        current = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
-                        require(current == config['_revision'] and not subprocess.check_output(['git', 'status', '--porcelain'], cwd=ROOT),
-                                'execution source changed')
+                        try: SP.verify(ROOT, config['_revision'])
+                        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                            raise ValueError('execution source changed') from exc
                     attempt = config['session_id'] + '-a' + str(index)
                     attempt_dir = directory / attempt; attempt_dir.mkdir(mode=0o700)
                     gateway.attempt = attempt
@@ -492,7 +501,6 @@ def run_campaign(config, policy, directory, backend, key, *, driver=run_model, h
                     # complete model bindings, including failed attempts whose
                     # discovery could otherwise support a later objective.
                     stage = 'model_action_binding'
-                    from harness.agent_trace import project_trace
                     projection = project_trace(attempt_dir, config['session_id'], 'nemo', NAT_VERSION,
                                                [r for r in events if r['sequence'] >= first_sequence])
                     write_json(attempt_dir / 'agent-trace.json', projection)
@@ -549,9 +557,9 @@ def main(argv=None):
             print(json.dumps({'session_id': config['session_id'], 'target': 'physical-PRACE', 'scenario': config['scenario'],
                 'execute': False, 'reset_policy': 'deferred', 'actions': 'declared discovery and exact synthetic operation',
                 'lease_label': 'continuous-' + config['session_id']})); return 0
-        revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
-        require(re.fullmatch(r'[0-9a-f]{40}', revision) and not subprocess.check_output(['git', 'status', '--porcelain'], cwd=ROOT),
-                'clean pinned source required')
+        revision = SP.head(ROOT)
+        require(re.fullmatch(r'[0-9a-f]{40}', revision), 'clean pinned source required')
+        SP.verify(ROOT, revision)
         config['_revision'] = revision
         policy = private_json(config['policy_file'])
         require(policy.get('schema') == H.PROTOCOL and policy.get('session_id') == config['session_id']

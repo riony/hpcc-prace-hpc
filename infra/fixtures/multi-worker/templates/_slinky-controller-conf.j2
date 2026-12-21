@@ -1,0 +1,42 @@
+{% macro mem_per_cpu(kind) -%}
+{%- set r = slinky_nodeset_resources[kind] -%}
+{{ (r.memory[:-2] | int) * (1024 if r.memory.endswith('Gi') else 1) // (r.cpu | int) }}
+{%- endmacro -%}
+{% macro share_json(kind) -%}
+{{ ({'DefMemPerCPU': mem_per_cpu(kind) | trim, 'MaxMemPerCPU': mem_per_cpu(kind) | trim} if kind == 'cpu'
+    else {'DefCpuPerGPU': slinky_gpu_share.cpus | string, 'DefMemPerGPU': slinky_gpu_share.mem_mib | string,
+          'TRESBillingWeights': slinky_tres_billing_weights}) | to_json }}
+{%- endmacro -%}
+{% macro static_node(h, kind) -%}
+{%- set pin = dict(hostvars[h].slurm_node.split() | map('split', '=')) -%}
+{%- set r = slinky_nodeset_resources[kind] -%}
+{%- set cores = (pin.Boards | int) * (pin.SocketsPerBoard | int) * (pin.CoresPerSocket | int) -%}
+{%- set mib = (r.memory[:-2] | int) * (1024 if r.memory.endswith('Gi') else 1) -%}
+{{ h }} NodeAddr={{ hostvars[h].admin_ip }} NodeHostname={{ h }} {{ hostvars[h].slurm_node }} CoreSpecCount={{ cores - (r.cpu | int) // (pin.ThreadsPerCore | int) }} MemSpecLimit={{ (pin.RealMemory | int) - mib }} Features={{ kind }} State=UNKNOWN
+{%- endmacro -%}
+ProctrackType=proctrack/cgroup
+TaskPlugin=task/cgroup,task/affinity
+JobAcctGatherType=jobacct_gather/cgroup
+LaunchParameters=enable_nss_slurm
+PrologFlags=Contain
+SelectType=select/cons_tres
+SelectTypeParameters=CR_Core_Memory
+ReturnToService=1
+{% if slinky_gpu_enabled | default(true) | bool %}
+GresTypes=gpu
+AccountingStorageTRES=gres/gpu
+{% endif %}
+AccountingStoreFlags=job_script
+{% for key, value in slinky_scheduler_conf | dictsort %}
+{{ key }}={{ value | string }}
+{% endfor %}
+{% for kind in conf_native_kinds %}
+{% set pc = namespace(s='') %}
+{% for k, v in ({'Default': 'YES' if kind == 'cpu' else 'NO'} | combine(share_json(kind) | from_json) | combine(slinky_partition_policy[kind])).items() %}{% set pc.s = pc.s ~ ' ' ~ k ~ '=' ~ v %}{% endfor %}
+{% set st = (conf_native_states | default({})).get(kind) %}
+NodeSet={{ kind }} Feature={{ kind }}
+PartitionName={{ kind }} Nodes={{ kind }}{{ pc.s }}{{ (' State=' ~ st) if st else '' }}
+{% for h in (groups[kind] | default([]) | intersect(conf_native_workers) | sort) %}
+NodeName={{ static_node(h, kind) }}
+{% endfor %}
+{% endfor %}

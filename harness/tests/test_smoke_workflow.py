@@ -67,6 +67,22 @@ class SmokeWorkflow(unittest.TestCase):
             self.assertNotIn("--provider", calls[0])
             self.assertEqual(len(calls), 5)
 
+    def test_installation_config_is_diagnostic_only_and_all_export_stages_remain(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d); config=root/'ssh.json'; config.write_text('{}'); config.chmod(0o600)
+            policy=root/'installation.json'; calls=[]
+            summary=run_smoke(root/'portable','teammate-test',workflow='diagnostic',
+                              ssh_config=config,allow_remote=True,installation_config=policy,execute=calls.append)
+            self.assertEqual(len(calls),5)
+            self.assertIn('harness.diagnostic',calls[0])
+            self.assertIn('--installation-config',calls[0])
+            self.assertIn(str(policy),calls[0]); self.assertFalse(summary['verified'])
+            self.assertEqual(summary['overall'],'UNVERIFIED')
+            with self.assertRaisesRegex(ValueError,'actor-only'):
+                run_smoke(root/'wrong','teammate-wrong',workflow='researcher',
+                          ssh_config=config,allow_remote=True,installation_config=policy,execute=calls.append)
+            self.assertEqual(len(calls),5)
+
     def test_private_inputs_new_directory_and_source_checkout_protection(self):
         with tempfile.TemporaryDirectory() as d:
             parent = Path(d)

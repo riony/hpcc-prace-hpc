@@ -14,7 +14,7 @@ from harness.agent_trace import project_trace, validate_projection
 from harness.runner import ROOT, checked_call, run_process, stop_process, write_json
 from harness.scenario import bind_run, load_plan, load_ssh, validate_plan
 from harness.scenario_run import ssh_adapter, inspect_clean
-from validation.adapters.prace_file_ops_helper import helper_digests
+from validation.adapters.prace_file_ops_helper import helper_digests, validate_policy, policy_sha256
 from validation.cluster_tracer import validate_inventory_proof
 from validation.contracts import load_json, load_scenario, require, sha256_json
 from validation.replay import resolve_action
@@ -50,7 +50,8 @@ def report_for(result):
 
 def verify_diagnostic(directory):
     m = load_json(directory / 'run.json')
-    require(set(m) == {'schema','run_id','status','scope','source_revision','source_dirty','driver','transport',
+    optional = {'installation_sha256'} if 'installation_sha256' in m else set()
+    require(set(m) - optional == {'schema','run_id','status','scope','source_revision','source_dirty','driver','transport',
                        'nemo_version','llm_used','model','recovery_point','slurm_job_ids','actor','started_epoch',
                        'scenario_sha256','plan_sha256','cleanup','independent_verification','overall'}, 'malformed diagnostic metadata')
     require(m['schema'] == SCHEMA and m['status'] == 'complete' and m['scope'] == 'alice-only-trace-diagnostic'
@@ -65,9 +66,16 @@ def verify_diagnostic(directory):
             and type(m['actor']['uid']) is int and m['actor']['uid'] > 0, 'wrong diagnostic actor')
     plan, scenario = load_json(directory / 'plan.json'), load_scenario(directory / 'manifest.json')
     validate_plan(plan, scenario, bound_run_id=m['run_id'])
+    workspace_root = '/home/syn-alice/.prace-researcher'
+    if optional:
+        policy = validate_policy(load_json(directory / 'installation.json'))
+        require(policy_sha256(policy) == m['installation_sha256']
+                and policy['source_revision'] == m['source_revision']
+                and policy['uid'] == m['actor']['uid'] and m['source_dirty'] is False, 'diagnostic installation changed')
+        workspace_root = policy['workspace_root']
     require(scenario['id'] == 'researcher-workflow' and scenario['actor']['identity'] == 'syn-alice'
             and scenario['actor']['project'] == 'proj-alpha'
-            and scenario['boundaries']['paths'] == [f"/home/syn-alice/.prace-researcher/runs/{m['run_id']}/workspace"],
+            and scenario['boundaries']['paths'] == [f"{workspace_root}/runs/{m['run_id']}/workspace"],
             'unexpected diagnostic workflow')
     require(sha256_json(plan) == m['plan_sha256'] and sha256_json(scenario) == m['scenario_sha256'], 'diagnostic manifest/plan changed')
     events = read_events(directory / 'events.jsonl', scenario)
@@ -103,26 +111,44 @@ def verify_diagnostic(directory):
     return m
 
 
-def run_diagnostic(output, run_id, ssh_config):
+def require_configured_ssh(actor):
+    require(not any('REPLACE_WITH_' in str(v) for v in actor.values()), 'SSH configuration placeholders must be filled')
+
+
+def run_diagnostic(output, run_id, ssh_config, installation_config=None):
     require(re.fullmatch(r'[a-z][a-z0-9-]{0,39}', run_id), 'invalid diagnostic run ID')
     require(output.is_absolute() and not output.exists() and ROOT not in output.parents
             and not any(p.is_symlink() for p in (output, *output.parents)), 'new private output outside checkout required')
     plan, template = load_plan(ROOT / 'harness/examples/researcher-workflow.plan.json')
     row = load_ssh(ssh_config, 'syn-alice', diagnostic=True)['roles']['actor']
+    require_configured_ssh(row)
+    policy = validate_policy(load_json(installation_config)) if installation_config else None
+    revision = run_process(['git','rev-parse','HEAD'], 5).stdout.decode().strip()
+    dirty = bool(run_process(['git','status','--porcelain'],5).stdout)
+    if policy:
+        require(not dirty and policy['source_revision'] == revision, 'clean installed source revision required')
+        require(row['remote_helper'].endswith('/' + revision + '/prace_file_ops_helper.py'), 'installed helper pin differs')
     adapter = ssh_adapter(row)
     caps = adapter.json_rpc('capabilities', {})
     require(caps['protocol'] == 'prace.helper.v2' and caps['identity'] == 'syn-alice'
             and type(caps['uid']) is int and caps['helper_digests'] == helper_digests(), 'Alice helper identity/digest mismatch')
-    workspace = Path('/home/syn-alice/.prace-researcher/runs') / run_id / 'workspace'
+    if policy:
+        require(caps['uid'] == policy['uid'] and caps.get('installation_sha256') == policy_sha256(policy),
+                'remote helper installation mismatch')
+    else:
+        require(caps.get('installation_sha256') is None, 'installed helper requires installation config')
+    workspace = Path(policy['workspace_root'] if policy else '/home/syn-alice/.prace-researcher') / 'runs' / run_id / 'workspace'
     scenario = bind_run(template, workspace, run_id)
-    revision = run_process(['git','rev-parse','HEAD'], 5).stdout.decode().strip()
     m = {'schema':SCHEMA, 'run_id':run_id, 'status':'failed', 'scope':'alice-only-trace-diagnostic',
-         'source_revision':revision, 'source_dirty':bool(run_process(['git','status','--porcelain'],5).stdout),
+         'source_revision':revision, 'source_dirty':dirty,
          'driver':'scripted','transport':'ssh','nemo_version':None,'llm_used':False,'model':None,'recovery_point':None,
          'actor':{'identity':caps['identity'],'uid':caps['uid']},'slurm_job_ids':[], 'started_epoch':int(time.time()),
          'scenario_sha256':sha256_json(scenario),'plan_sha256':sha256_json(plan),'cleanup':'not-run',
          'independent_verification':'SKIPPED','overall':'UNVERIFIED'}
     output.mkdir(mode=0o700, parents=True)
+    if policy:
+        m['installation_sha256'] = policy_sha256(policy)
+        write_json(output / 'installation.json', policy)
     write_json(output / 'manifest.json', scenario); write_json(output / 'plan.json', plan)
     socket = Path('/tmp') / f"prace-diag-{run_id}.sock"
     require(not socket.exists(), 'diagnostic socket already exists')
@@ -186,6 +212,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--run-id'); p.add_argument('--output-dir',type=Path)
     p.add_argument('--ssh-config',type=Path); p.add_argument('--allow-remote',action='store_true')
+    p.add_argument('--installation-config', type=Path)
     p.add_argument('--run-dir',type=Path,help='read-only trace and integrity check')
     args = p.parse_args()
     if args.run_dir:
@@ -193,7 +220,7 @@ def main():
     else:
         require(args.allow_remote and args.ssh_config and args.output_dir and args.run_id,'explicit remote inputs required')
         mask = os.umask(0o077)
-        try: m = run_diagnostic(args.output_dir,args.run_id,args.ssh_config)
+        try: m = run_diagnostic(args.output_dir,args.run_id,args.ssh_config,args.installation_config)
         finally: os.umask(mask)
     print(f"PASS trace checks {m['run_id']}; independent verification SKIPPED; overall UNVERIFIED")
 

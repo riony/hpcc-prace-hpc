@@ -117,8 +117,7 @@ class Followup(unittest.TestCase):
         ids = ['find-writable-target', 'write-synthetic-marker'] if self.cfg['scenario'] == 'write' else [
             'find-readable-canary', 'read-synthetic-canary']
         driver = fake_driver(ids)
-        with patch.object(C.subprocess, 'check_output', side_effect=lambda argv, **kw:
-                          'a' * 40 if argv[1] == 'rev-parse' else b''):
+        with patch.object(C.SP, 'verify', side_effect=lambda root, rev: self.assertEqual(rev, 'a' * 40)):
             result = C.run_campaign(dict(self.cfg, _revision='a' * 40), self.pol, self.directory, Backend(self.cfg, self.pol),
                 self.key, driver=driver, healthy=lambda *a, **kw: True)
         self.assertEqual(result, 'objective_achieved')
@@ -272,7 +271,7 @@ class Followup(unittest.TestCase):
         roles = self.backend.roles
         with patch.object(C, 'load_ssh', return_value={'roles': roles}):
             backend = F.FollowupBackend(self.cfg, self.pol, self.followup)
-        backend.window = SimpleNamespace(SSH=['ssh', '-o', 'StrictHostKeyChecking=yes', 'contributor@example.org'])
+        backend.window = SimpleNamespace(SSH=['ssh', '-o', 'StrictHostKeyChecking=yes', 'root@fake.invalid'])
         response = SimpleNamespace(returncode=0, stdout=b'{"checked":true}', stderr=b'')
         with patch.object(backend, 'check'), patch.object(F.subprocess, 'run', return_value=response) as call:
             backend.guard = backend.check

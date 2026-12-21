@@ -6,7 +6,7 @@
 # host_vars/lab-lenovo.yml. The private_net role fails closed (with a clear
 # message) if the interface is unset or has no carrier :  nothing is written.
 #
-#   /home/operator/HPCC/hpcc-prace-hpc/infra/tools/run-ansible.sh playbooks/lenovo-postinstall.yml -e ansible_user=root
+#   ./tools/run-ansible.sh playbooks/lenovo-postinstall.yml -e ansible_user=root
 #
 # The deployed private baseline is complete. Offline mode verifies its installed
 # packages; missing packages require approved staging (not --skip-tags packages).

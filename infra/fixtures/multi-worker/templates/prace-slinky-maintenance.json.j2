@@ -1,0 +1,63 @@
+
+{% set intent = slurm_window_intent | default(none) %}
+
+{% set standalone = (['debug'] if slinky_debug_partition is defined else []) + ([slinky_payg.partition] if slinky_payg is defined else []) %}
+{% set rendered = slinky_nodesets + standalone %}
+{% set conf_mode = slinky_controller_conf_mode | default('map') %}
+{% if conf_mode not in ['map', 'string'] %}
+{{ slinky_invalid_controller_conf_mode }}
+{% endif %}
+{% if intent is none %}
+{% if conf_mode == 'string' %}
+{% set open_native = slinky_overlay_native_workers | default(slinky_native_deployed | default(slurm_native_workers | default([]))) %}
+{% set open_kinds = [] %}
+{% for kind in slinky_nodesets %}
+{% if groups[kind] | default([]) | length > 0 and groups[kind] | default([]) | difference(open_native) | length == 0 %}{% set _ = open_kinds.append(kind) %}{% endif %}
+{% endfor %}
+{{ {'intent': none, 'overlay': none, 'rendered': rendered,
+    'controller_conf': lookup('ansible.builtin.template', role_path ~ '/templates/_slinky-controller-conf.j2',
+                              template_vars={'conf_native_kinds': open_kinds, 'conf_native_workers': open_native, 'conf_native_states': {}}) | trim} | to_json }}
+{% else %}
+{{ {'intent': none, 'overlay': none, 'rendered': rendered} | to_json }}
+{% endif %}
+{% else %}
+{% set closed = intent.phase == 'closed' %}
+{% set states = intent.original.partitions | combine(intent.declared_partitions) %}
+{% set ns = namespace(nodesets={}, partitions={}, native={}, native_kinds=[], native_states={}) %}
+
+{% if slinky_overlay_native_workers is not defined and slinky_charts_ondisk is not defined %}
+{{ slinky_topology_gate_must_run_before_the_overlay }}
+{% endif %}
+{% set overlay_native = slinky_overlay_native_workers | default(slinky_native_deployed) %}
+{% for kind in slinky_nodesets %}
+{% set state = 'INACTIVE' if closed else states[kind] %}
+{% set ns.nodesets = ns.nodesets | combine({kind: {'partition': {'configMap': {'State': state}}}}) %}
+{% if groups[kind] | default([]) | length > 0 and groups[kind] | default([]) | difference(overlay_native) | length == 0 %}
+{% set ns.native_kinds = ns.native_kinds + [kind] %}
+{% set ns.native_states = ns.native_states | combine({kind: state}) %}
+{% if conf_mode == 'map' %}
+
+{% set r = slinky_nodeset_resources[kind] %}
+{% set mib = ((r.memory[:-2] | int) * (1024 if r.memory.endswith('Gi') else 1) // (r.cpu | int)) | string %}
+{% set share = {'DefMemPerCPU': mib, 'MaxMemPerCPU': mib} if kind == 'cpu' else {'DefCpuPerGPU': slinky_gpu_share.cpus | string, 'DefMemPerGPU': slinky_gpu_share.mem_mib | string} %}
+{% set pc = namespace(line=kind ~ ' Nodes=' ~ kind) %}
+{% for k, v in ({'Default': 'YES' if kind == 'cpu' else 'NO'} | combine(share) | combine(slinky_partition_policy[kind]) | combine({'State': state})).items() %}
+{% set pc.line = pc.line ~ ' ' ~ k ~ '=' ~ v %}
+{% endfor %}
+{% set ns.native = {'extraConfMap': {'PartitionName': pc.line}} %}
+{% endif %}
+{% endif %}
+{% endfor %}
+{% if conf_mode == 'string' and ns.native_kinds | length > 0 %}
+{% set ns.native = {'extraConf': lookup('ansible.builtin.template', role_path ~ '/templates/_slinky-controller-conf.j2',
+                                        template_vars={'conf_native_kinds': ns.native_kinds, 'conf_native_workers': overlay_native, 'conf_native_states': ns.native_states}) | trim} %}
+{% endif %}
+{% for name in standalone %}
+{% set ns.partitions = ns.partitions | combine({name: {'configMap': {'State': 'INACTIVE' if closed else states[name]}}}) %}
+{% endfor %}
+{% set values = {'nodesets': ns.nodesets, 'partitions': ns.partitions, 'loginsets': {'prace': {'replicas': 0 if closed else intent.original.loginsets['slurm-login-prace'].replicas}}} %}
+{% if ns.native %}{% set values = values | combine({'controller': ns.native}) %}{% endif %}
+{{ {'intent': intent, 'overlay': {'apiVersion': 'helm.cattle.io/v1', 'kind': 'HelmChartConfig',
+    'metadata': {'name': 'slurm', 'namespace': 'kube-system', 'annotations': {'prace.fleet/window-id': intent.lease_id, 'prace.fleet/window-phase': intent.phase}},
+    'spec': {'valuesContent': values | to_json, 'failurePolicy': 'abort'}}} | to_json }}
+{% endif %}

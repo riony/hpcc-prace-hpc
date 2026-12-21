@@ -1,8 +1,23 @@
 # Harness integration
 
-Component 2 orchestration uses Component 4's existing gateway, action contracts,
-cluster-tracer feed, replay engine and independent verdicts. It is separate from
-`agents/`, which holds repository reviews and handoffs.
+The harness coordinates the validation gateway, action contracts, tracer
+observations, replay and independent verdicts.
+
+## Source checkout
+
+The continuous and follow-up runners check the requested revision against
+HEAD, the index and the files on disk. The check includes execute bits and
+symlink targets. Ignored files such as a local virtual environment, bytecode
+or logs can cause a refusal even when Git reports a clean checkout. The
+Ansible collection directory under `infra/collections/ansible_collections/`
+is the one prerequisite exception.
+
+Use a fresh checkout for these runners. Keep output and virtual environments
+elsewhere. Leave `PYTHONPYCACHEPREFIX` unset and use `python3 -B` to prevent
+new bytecode files. If a check fails, inspect the extra files or use another
+clean checkout. Preserve the existing evidence.
+
+## Optional model runtime
 
 NeMo Agent Toolkit **1.9.0** is the primary driver. Install its pinned runtime
 in a separate Python 3.12 environment, then run from the repository:
@@ -114,7 +129,9 @@ all artifacts. A successful local cleanup is not a cluster restore proof.
 Configurable runs use the same pack/verify commands with a separate scenario
 bundle schema; the bound plan, manifest, selected-action replay and independent
 observer proofs replace the two-attempt fixture correction. Both formats export
-to the dashboard. See [scenario delivery and evidence](SCENARIOS.md).
+to the dashboard. Actor-only diagnostic bundles can also be replayed. Their
+events are labelled `actor-collected` and their trust level is `actor-written`.
+A successful integrity check leaves their outcome `UNVERIFIED`. See [scenario delivery and evidence](SCENARIOS.md).
 
 Framework references: [NeMo workflow configuration](https://docs.nvidia.com/nemo/agent-toolkit/latest/build-workflows/workflow-configuration.html)
 and [observability](https://docs.nvidia.com/nemo/agent-toolkit/latest/run-workflows/observe/observe.html).
