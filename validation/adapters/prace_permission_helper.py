@@ -92,6 +92,31 @@ def file_facts(root, name):
         os.close(dfd)
 
 
+def execution_context(policy):
+    """Read-only identity from the SAME process/path that executes actor RPCs."""
+    root = Path(policy['root'])
+    require(root.resolve() == root and not root.is_symlink(), 'fixture path changed')
+    rows = []
+    def unescape(text):
+        return re.sub(r'\\([0-7]{3})', lambda m: chr(int(m[1], 8)), text)
+    for line in Path('/proc/self/mountinfo').read_text().splitlines():
+        left, right = line.split(' - ', 1); a, b = left.split(), right.split()
+        point = unescape(a[4])
+        if root == Path(point) or Path(point) in root.parents:
+            rows.append((len(Path(point).parts), {'mount_id': a[0], 'parent_id': a[1],
+                'device': a[2], 'mount_root': unescape(a[3]), 'mount_point': point,
+                'options': a[5], 'filesystem': b[0], 'mount_source': unescape(b[1]), 'super_options': b[2]}))
+    require(rows, 'execution mount missing')
+    info = root.stat()
+    return {'schema': 'prace.execution-context.v1', 'session_id': policy['session_id'],
+        'baseline_id': policy['baseline_id'], 'policy_sha256': policy['policy_sha256'],
+        'helper_sha256': source_digest(), 'uid': os.geteuid(), 'hostname': os.uname().nodename,
+        'boot_id': Path('/proc/sys/kernel/random/boot_id').read_text().strip(),
+        'mount_namespace': os.readlink('/proc/self/ns/mnt'), 'pid_namespace': os.readlink('/proc/self/ns/pid'),
+        'cgroup_sha256': digest(Path('/proc/self/cgroup').read_bytes()), 'root': str(root),
+        'root_dev': info.st_dev, 'root_ino': info.st_ino, 'mount': max(rows, key=lambda r: r[0])[1]}
+
+
 def rpc(request):
     require(isinstance(request, dict) and set(request) == {'operation', 'parameters'})
     operation, params = request['operation'], request['parameters']
@@ -103,6 +128,9 @@ def rpc(request):
     root = Path(policy['root'])
     marker = root / 'agent-perm01.marker'
     canary = root / CANARY
+    if operation == 'execution-context':
+        require(set(params) == {'session_id'})
+        return execution_context(policy)
     if operation == 'capabilities':
         require(set(params) == {'session_id'})
         return {'protocol': PROTOCOL, 'session_id': policy['session_id'], 'kind': policy['kind'],

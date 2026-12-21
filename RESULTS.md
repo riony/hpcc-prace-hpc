@@ -1,5 +1,29 @@
 # Public-edition validation
 
+## Local fixture run on 21 December 2026
+
+The public candidate ran in disposable local checkouts using Python 3.12.13,
+the public dependency lock and cached chart files. These counts cover this
+edition only. The two Python suites with skips report those separately.
+
+| Check | Result |
+| --- | --- |
+| Validation | 72 passed, 10 skipped |
+| Harness | 198 passed, 62 skipped |
+| Demo unit tests | 13 passed |
+| Offline infrastructure | 41 of 41 scripts successful, with explicit skips inside scripts |
+| Multi-worker fixture | Three tests passed, including a local Helm render for one, two and eight example workers |
+| Playbooks and scripts | Demo and minimum-profile infrastructure lint, demo syntax and ShellCheck passed |
+| Helm | Four cached charts passed checksum and lint checks. The Slurm chart also passed with the demo values. |
+
+The multi-worker and parallel runner tests count toward the 41 scripts.
+The first isolated run could not set an ACL for a synthetic group. The suite
+passed with native local group IDs. Privileged checks and installation on real
+hosts remain outside these results. No fresh kind boot or live scheduling test
+was run for this update.
+
+## October 2026 results
+
 Local checks completed on 12 October 2026 on Linux x86-64, and re-run on
 13 October 2026 after the pre-release review. These are results of
 this sanitized edition, not republished private-cluster evidence.

@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://prace-hpc.invalid/schemas/prace-acceptance-comparison-v1.schema.json",
+  "title": "Example acceptance comparison v1",
+  "description": "Before and after results bound to their inputs. Schema validation alone cannot establish qualification.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "after_overall",
+    "after_sha256",
+    "baseline_acceptance_listed",
+    "baseline_id",
+    "before_overall",
+    "before_sha256",
+    "binding_errors",
+    "differences",
+    "ephemeral",
+    "schema",
+    "source_revision",
+    "suite_manifest_sha256",
+    "topology",
+    "verdict"
+  ],
+  "properties": {
+    "schema": {
+      "const": "prace.acceptance-comparison.v1"
+    },
+    "suite_manifest_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "source_revision": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "baseline_id": {
+      "type": "string"
+    },
+    "topology": {
+      "enum": [
+        "pod-workers",
+        "native-lenovo"
+      ]
+    },
+    "before_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "after_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "before_overall": {
+      "enum": [
+        "PASS",
+        "FAIL",
+        "NOT QUALIFIED"
+      ]
+    },
+    "after_overall": {
+      "enum": [
+        "PASS",
+        "FAIL",
+        "NOT QUALIFIED"
+      ]
+    },
+    "baseline_acceptance_listed": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "ephemeral": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "evidence",
+        "record",
+        "result"
+      ],
+      "properties": {
+        "record": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "started_at",
+              "finished_at"
+            ]
+          }
+        },
+        "result": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "job_ids"
+            ]
+          }
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "run_id",
+              "output_sha256",
+              "tool_output_sha256",
+              "accounting_rows_sha256",
+              "window_record_sha256",
+              "marker_sha256",
+              "observation_sha256",
+              "attestation_sha256",
+              "storage_run_sha256",
+              "slinky_log_sha256",
+              "credits_used_before",
+              "credits_used_after",
+              "credits_consumed",
+              "submit_window"
+            ]
+          }
+        }
+      }
+    },
+    "binding_errors": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "differences": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "detail",
+          "path"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "verdict": {
+      "enum": [
+        "PASS",
+        "FAIL",
+        "NOT QUALIFIED"
+      ]
+    }
+  },
+  "patternProperties": {
+    "^environment_scope$": {
+      "enum": [
+        "physical-production",
+        "rehearsal-5vm"
+      ]
+    }
+  }
+}

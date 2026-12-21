@@ -132,7 +132,8 @@ def scenario_artifacts(root: Path) -> tuple[str, ...]:
                           if event['event_type'] == 'cluster' and event['source'] == 'cluster_tracer')
     if metadata.get('schema') == 'prace.diagnostic-run.v1':
         from harness.diagnostic import FILES
-        return tuple(sorted(FILES + snapshots))
+        installation = ('installation.json',) if 'installation_sha256' in metadata else ()
+        return tuple(sorted(FILES + snapshots + installation))
     environment = ("environment.json",) if metadata.get("execution_environment") in {"ssh-stand-in", "ssh-unqualified"} else ()
     replay = ("agent-replay-trace.json",) if metadata.get("replay_driver") == "nemo" else ()
     return tuple(sorted(SCENARIO_FILES + snapshots + replay + environment + tuple(check["id"] + ".json" for check in plan["checks"])))

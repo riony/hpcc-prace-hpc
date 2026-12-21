@@ -1,0 +1,123 @@
+---
+# Defaults used by the synthetic renderer only.
+slinky_images:
+  operator:
+    repository: ghcr.io/slinkyproject/slurm-operator
+    tag: 1.2.2
+    digest: sha256:0ce1930f20dedfbccc0da8c5d249af4a63d2f83f9fc02b2f345da5c0f7b3b3de
+  webhook:
+    repository: ghcr.io/slinkyproject/slurm-operator-webhook
+    tag: 1.2.2
+    digest: sha256:da98125cd06f20e94a64f716976e4391d7c0ace32e81f71bcd01735f4f117b12
+  slurmctld:
+    repository: ghcr.io/slinkyproject/slurmctld
+    tag: 25.11.8-rockylinux9
+    digest: sha256:23437ccb017d49ec16890e16290e33335a683df9b53764b8d5749bd2762244fc
+  slurmd:
+    repository: ghcr.io/slinkyproject/slurmd
+    tag: 25.11.8-rockylinux9
+    digest: sha256:a3a81989a48de9a2d0cbb8cc559ce3b6d7f710158c12a04ed54884599abc88c5
+  slurmrestd:
+    repository: ghcr.io/slinkyproject/slurmrestd
+    tag: 25.11.8-rockylinux9
+    digest: sha256:c7a533c0e4ab27e17e20fa828cf70e41a573262cb550dc3b8b6f15fd014599d8
+  slurmdbd:
+    repository: ghcr.io/slinkyproject/slurmdbd
+    tag: 25.11.8-rockylinux9
+    digest: sha256:2a6ce3508c38137af091e15d8034dd8c8c3cde5ab3516cfe96675d3dbd1ac7dc
+  login:
+    repository: ghcr.io/slinkyproject/login
+    tag: 25.11.8-rockylinux9
+    digest: sha256:01a27e7920e443927e2f0a068cd8c5b8a68f0b9ef2f021693b995b4c21aa2af2
+  alpine:
+    repository: docker.io/library/alpine
+    tag: '3.22'
+    digest: sha256:5291449c3df73caf6ed85e649dec1b9e818b39a5d8c871e97afc13e9cd5e8fa8
+slinky_controller_host: '{{ fleet_controller_host | default(groups[''login''][0]) }}'
+slinky_controller_node_role: '{{ fleet_controller_node_role | default(''login'') }}'
+slinky_login_node_role: '{{ fleet_login_node_role | default(''login'') }}'
+slinky_db_host: '{{ fleet_db_host | default(slinky_controller_host) }}'
+slinky_nfs_host: '{{ fleet_nfs_host | default(groups[''login''][0]) }}'
+slinky_cluster_name: prace
+slinky_nodesets:
+- cpu
+- gpu
+slinky_gpu_enabled: '{{ ''gpu'' in slinky_nodesets }}'
+slinky_controller_conf_mode: map
+slinky_native_routing: k3s-agent
+slinky_controller_node_port: 30817
+slinky_controller_service_external_ip: '{{ hostvars[slinky_controller_host].admin_ip }}'
+slinky_login_node_port: 32222
+slinky_partition_policy:
+  cpu:
+    DefaultTime: 01:00:00
+    MaxTime: 1-00:00:00
+  gpu:
+    DefaultTime: 01:00:00
+    MaxTime: 1-00:00:00
+slinky_gpu_share:
+  cpus: '{{ ((slinky_nodeset_resources.gpu.cpu | int) // (slinky_gpus_per_node | int)) if (slinky_gpu_enabled | default(true) | bool and ''gpu'' in
+    slinky_nodeset_resources) else 0 }}'
+  mem_mib: '{{ ((slinky_nodeset_resources.gpu.memory[:-2] | int) * 1024 // (slinky_gpus_per_node | int)) if (slinky_gpu_enabled | default(true) | bool
+    and ''gpu'' in slinky_nodeset_resources) else 0 }}'
+slinky_cpu_feature: cpu
+slinky_tres_billing_weights: CPU=1.0,GRES/gpu=4.0
+slinky_cpu_mib_per_cpu: '{{ (slinky_nodeset_resources.cpu.memory[:-2] | int) * 1024 // (slinky_nodeset_resources.cpu.cpu | int) }}'
+slinky_debug_partition:
+  DefaultTime: 00:10:00
+  MaxTime: 00:30:00
+  QOS: debug
+  PriorityJobFactor: '100'
+slinky_payg:
+  partition: payg
+  qos_prefix: payg-
+  DefaultTime: 01:00:00
+  MaxTime: 1-00:00:00
+  PriorityJobFactor: '1'
+  qos:
+    Priority: 0
+    UsageFactor: '1.0'
+    Flags: NoDecay
+  credits:
+    default: 1000
+slinky_known_qos: null
+slinky_scheduler_conf:
+  AccountingStorageEnforce: associations,limits,qos,safe
+  EnforcePartLimits: ALL
+  JobSubmitPlugins: lua
+  PriorityWeightFairshare: '10000'
+  PriorityWeightQOS: '0'
+  PriorityWeightPartition: '1000'
+  PriorityWeightAge: '1000'
+  PriorityWeightJobSize: '1000'
+  PriorityMaxAge: 1-00:00:00
+  PriorityDecayHalfLife: 1-00:00:00
+  PriorityCalcPeriod: '1'
+  PriorityFlags: MAX_TRES
+slinky_pod_shares: "{{ (storage_lvs | default([]))\n   | rejectattr('name', 'in', storage_defer | default([])) | list\n   if storage_enable | default(true)\
+  \ | bool else [] }}"
+slinky_share_modes: '{{ slinky_pod_shares | map(attribute=''path'') | zip(slinky_pod_shares | map(attribute=''export'')) | map(''join'', '':'') | list
+  }}'
+slinky_pod_mount_options:
+- nosuid
+- nodev
+- hard
+- nfsvers=4.2
+slinky_container_entrypoint: /usr/local/bin/entrypoint.sh
+slinky_default_shell: '{{ cluster_default_shell | default(''/bin/bash'') }}'
+slinky_gpus_per_node: 8
+slinky_cuda_path: /usr/local/cuda-12.9
+slinky_gpu_devices: true
+slinky_apps_profile: z01-prace-apps.sh
+slinky_gres_overrides: {}
+slinky_controller_port: 6817
+slinky_native_deployed: "{{ (((slinky_charts_ondisk.content | b64decode | from_yaml_all | selectattr('metadata.name', 'equalto', 'slurm')\n      |\
+  \ first).spec.valuesContent | from_yaml).nodesets | dict2items | rejectattr('value.enabled')\n      | map(attribute='key') | select('in', groups)\
+  \ | map('extract', groups) | flatten | sort)\n   if slinky_charts_ondisk is defined and slinky_charts_ondisk is not skipped else [] }}"
+slinky_nodeset_resources:
+  gpu:
+    cpu: '32'
+    memory: 720Gi
+  cpu:
+    cpu: '48'
+    memory: 110Gi

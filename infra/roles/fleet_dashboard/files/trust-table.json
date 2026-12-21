@@ -19,6 +19,7 @@
   "harness-run": {"trust": "co-located", "why": "the harness run record (attempt boundaries, the declared fixture correction), written by the process that drives the agent"},
   "c4-gateway": {"trust": "co-located", "why": "Component 4's action gateway: each request it executed and its exit status; it runs beside the agent and acts with the actor's identity"},
   "c4-cluster-tracer": {"trust": "co-located", "why": "Component 4's post-action layout snapshot; on PRACE it runs as syn-tracer inside the login pod where actors have shells (in a local rehearsal, on the harness host)"},
+  "actor-collected": {"trust": "actor-written", "why": "a diagnostic run's inventories and conclusion, collected and checked through the actor's own account; no independent observer or validator ran"},
   "c4-validator": {"trust": "co-located", "why": "Component 4's validator observations and verdicts: independent of the agent's claims, but read through the same host or pod as the actor until a privileged read-only observer exists"}
  }
 }

@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://prace-hpc.invalid/schemas/prace-acceptance-run-v1.schema.json",
+  "title": "Example acceptance run v1",
+  "description": "A record of one acceptance run. A missing qualification must remain visible.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "baseline_id",
+    "finished_at",
+    "overall",
+    "phase",
+    "results",
+    "schema",
+    "source_revision",
+    "started_at",
+    "suite_manifest_sha256",
+    "topology"
+  ],
+  "properties": {
+    "schema": {
+      "const": "prace.acceptance-run.v1"
+    },
+    "suite_manifest_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "source_revision": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "baseline_id": {
+      "type": "string"
+    },
+    "topology": {
+      "enum": [
+        "pod-workers",
+        "native-lenovo"
+      ]
+    },
+    "phase": {
+      "enum": [
+        "before",
+        "after",
+        "standalone"
+      ]
+    },
+    "started_at": {
+      "type": "integer"
+    },
+    "finished_at": {
+      "type": "integer"
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/result"
+      }
+    },
+    "overall": {
+      "enum": [
+        "PASS",
+        "FAIL",
+        "NOT QUALIFIED"
+      ]
+    }
+  },
+  "$defs": {
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "area",
+        "detail",
+        "evidence",
+        "id",
+        "job_ids",
+        "required",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "area": {
+          "enum": [
+            "cpu",
+            "gpu",
+            "mpi-tcp",
+            "project-policy",
+            "credits",
+            "quota",
+            "storage",
+            "metadata",
+            "accounting",
+            "recovery-boundary"
+          ]
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "status": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "NOT QUALIFIED"
+          ]
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "job_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,11}$"
+          }
+        },
+        "evidence": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      }
+    }
+  },
+  "patternProperties": {
+    "^environment_scope$": {
+      "enum": [
+        "physical-production",
+        "rehearsal-5vm"
+      ]
+    }
+  }
+}
