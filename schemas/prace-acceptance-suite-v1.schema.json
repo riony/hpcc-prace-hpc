@@ -1,0 +1,802 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://prace-hpc.invalid/schemas/prace-acceptance-suite-v1.schema.json",
+  "title": "Example acceptance suite v1",
+  "description": "Example manifest for a five-host fixture. Structure only. Eligibility and runtime policy must be checked separately.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "accounting",
+    "accounts",
+    "adapters",
+    "baseline_id",
+    "checks",
+    "credits",
+    "declared_evidence",
+    "fixtures",
+    "hosts",
+    "inventory",
+    "limits",
+    "metadata",
+    "network",
+    "schema",
+    "source_revision",
+    "suite_id",
+    "topology",
+    "window"
+  ],
+  "properties": {
+    "schema": {
+      "const": "prace.acceptance-suite.v1"
+    },
+    "suite_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+    },
+    "source_revision": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "baseline_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+    },
+    "topology": {
+      "enum": [
+        "pod-workers",
+        "native-lenovo"
+      ]
+    },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "lease_id",
+        "reservation"
+      ],
+      "properties": {
+        "lease_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
+        },
+        "label": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9-]{1,64}$"
+        },
+        "reservation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "users"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"
+            },
+            "users": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z_][a-z0-9._-]{0,31}$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "hosts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cpu_workers",
+        "gpu_workers",
+        "login"
+      ],
+      "properties": {
+        "login": {
+          "const": "lab-dl380"
+        },
+        "cpu_workers": {
+          "const": [
+            "lab-lenovo"
+          ]
+        },
+        "gpu_workers": {
+          "const": [
+            "lab-g003",
+            "lab-g004",
+            "lab-g005"
+          ]
+        }
+      }
+    },
+    "accounts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "approved",
+        "job",
+        "login_probe",
+        "payg",
+        "probe",
+        "revoked"
+      ],
+      "properties": {
+        "job": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "gid",
+            "project",
+            "project_gid",
+            "uid",
+            "user"
+          ],
+          "properties": {
+            "user": {
+              "type": "string",
+              "pattern": "^[a-z_][a-z0-9._-]{0,31}$"
+            },
+            "uid": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "gid": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "project": {
+              "type": "string",
+              "pattern": "^proj-[a-z0-9-]{1,32}$"
+            },
+            "project_gid": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "payg": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "gid",
+            "project",
+            "project_gid",
+            "uid",
+            "user"
+          ],
+          "properties": {
+            "user": {
+              "type": "string",
+              "pattern": "^[a-z_][a-z0-9._-]{0,31}$"
+            },
+            "uid": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "gid": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "project": {
+              "type": "string",
+              "pattern": "^proj-[a-z0-9-]{1,32}$"
+            },
+            "project_gid": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "probe": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "gid",
+            "project",
+            "project_gid",
+            "uid",
+            "user"
+          ],
+          "properties": {
+            "user": {
+              "type": "string",
+              "pattern": "^[a-z_][a-z0-9._-]{0,31}$"
+            },
+            "uid": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "gid": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "project": {
+              "type": "string",
+              "pattern": "^proj-[a-z0-9-]{1,32}$"
+            },
+            "project_gid": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "approved": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "gid",
+              "groups",
+              "projects",
+              "uid",
+              "user"
+            ],
+            "properties": {
+              "user": {
+                "type": "string",
+                "pattern": "^[a-z_][a-z0-9._-]{0,31}$"
+              },
+              "uid": {
+                "type": "integer"
+              },
+              "gid": {
+                "type": "integer"
+              },
+              "groups": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "uniqueItems": true
+              },
+              "projects": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^proj-[a-z0-9-]{1,32}$"
+                }
+              }
+            }
+          }
+        },
+        "revoked": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "uid",
+              "user"
+            ],
+            "properties": {
+              "user": {
+                "type": "string",
+                "pattern": "^[a-z_][a-z0-9._-]{0,31}$"
+              },
+              "uid": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        },
+        "login_probe": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "key"
+          ],
+          "properties": {
+            "key": {
+              "type": "string",
+              "pattern": "^/"
+            }
+          }
+        }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cpu",
+        "gpu",
+        "mpi",
+        "payg",
+        "wait_s"
+      ],
+      "properties": {
+        "cpu": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cpus",
+            "mem_mib",
+            "sum_n",
+            "time_min"
+          ],
+          "properties": {
+            "cpus": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 48
+            },
+            "mem_mib": {
+              "type": "integer",
+              "minimum": 64,
+              "maximum": 112640
+            },
+            "time_min": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60
+            },
+            "sum_n": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200000
+            }
+          }
+        },
+        "gpu": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "elements",
+            "gpus",
+            "time_min"
+          ],
+          "properties": {
+            "gpus": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8
+            },
+            "time_min": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60
+            },
+            "elements": {
+              "type": "integer",
+              "minimum": 1024,
+              "maximum": 67108864
+            }
+          }
+        },
+        "mpi": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cpus_per_task",
+            "mem_mib",
+            "sum_n",
+            "time_min"
+          ],
+          "properties": {
+            "cpus_per_task": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 32
+            },
+            "mem_mib": {
+              "type": "integer",
+              "minimum": 64,
+              "maximum": 92160
+            },
+            "time_min": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60
+            },
+            "sum_n": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 2000000
+            }
+          }
+        },
+        "payg": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "charge_wait_s",
+            "gpus",
+            "time_min"
+          ],
+          "properties": {
+            "gpus": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "time_min": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            },
+            "charge_wait_s": {
+              "type": "integer",
+              "minimum": 60,
+              "maximum": 900
+            }
+          },
+          "if": {
+            "properties": {
+              "gpus": {
+                "const": 0
+              }
+            },
+            "required": [
+              "gpus"
+            ]
+          },
+          "then": {
+            "properties": {
+              "time_min": {
+                "minimum": 2
+              }
+            }
+          }
+        },
+        "wait_s": {
+          "type": "integer",
+          "minimum": 30,
+          "maximum": 3600
+        }
+      }
+    },
+    "fixtures": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "home_dir",
+        "project_dir",
+        "residue_globs"
+      ],
+      "properties": {
+        "project_dir": {
+          "type": "string",
+          "pattern": "^/projects/proj-[a-z0-9-]+$"
+        },
+        "home_dir": {
+          "type": "string",
+          "pattern": "^/home/[a-z_][a-z0-9._-]*$"
+        },
+        "residue_globs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^/(home|projects)/[A-Za-z0-9._*?/-]+$"
+          }
+        }
+      }
+    },
+    "inventory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "gpu"
+      ],
+      "properties": {
+        "gpu": {
+          "type": "object",
+          "description": "GPU worker -> GRES index \"0\"..\"7\" -> GPU UUID",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^GPU-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            }
+          }
+        }
+      }
+    },
+    "network": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mpi_pairs",
+        "mpi_single",
+        "mpi_subnets"
+      ],
+      "properties": {
+        "mpi_subnets": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "mpi_pairs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "gpus_per_node",
+              "nodes",
+              "partition"
+            ],
+            "properties": {
+              "nodes": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "string"
+                }
+              },
+              "partition": {
+                "const": "gpu"
+              },
+              "gpus_per_node": {
+                "const": 1
+              }
+            }
+          }
+        },
+        "mpi_single": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "node",
+              "partition",
+              "ranks"
+            ],
+            "properties": {
+              "node": {
+                "type": "string"
+              },
+              "partition": {
+                "enum": [
+                  "cpu",
+                  "debug"
+                ]
+              },
+              "ranks": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 16
+              }
+            }
+          }
+        }
+      }
+    },
+    "credits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "partition",
+        "qos_prefix",
+        "simulated"
+      ],
+      "properties": {
+        "simulated": {
+          "const": true
+        },
+        "partition": {
+          "const": "payg"
+        },
+        "qos_prefix": {
+          "const": "payg-"
+        }
+      }
+    },
+    "accounting": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "binder",
+        "historical_rows"
+      ],
+      "properties": {
+        "binder": {
+          "enum": [
+            "session-export",
+            "agent-accounting"
+          ]
+        },
+        "historical_rows": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[1-9][0-9]{0,11}$"
+          },
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "user_xattr"
+      ],
+      "properties": {
+        "user_xattr": {
+          "enum": [
+            "shared",
+            "unsupported"
+          ]
+        }
+      }
+    },
+    "declared_evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "missing_export_vm_sha256",
+        "xattr_unsupported_sha256"
+      ],
+      "properties": {
+        "missing_export_vm_sha256": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "xattr_unsupported_sha256": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "adapters": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pod_storage",
+        "policy"
+      ],
+      "properties": {
+        "policy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "gpu_fill",
+            "run"
+          ],
+          "properties": {
+            "run": {
+              "type": "boolean"
+            },
+            "gpu_fill": {
+              "type": "boolean"
+            }
+          }
+        },
+        "pod_storage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "run"
+          ],
+          "properties": {
+            "run": {
+              "type": "boolean"
+            }
+          }
+        },
+        "slinky": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "run"
+          ],
+          "description": "slinky-acceptance.sh run by the suite inside the owned window (--lease-id, lease adopted, never acquired)",
+          "properties": {
+            "run": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "area",
+          "id",
+          "required"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9+-]*)+$"
+          },
+          "area": {
+            "enum": [
+              "cpu",
+              "gpu",
+              "mpi-tcp",
+              "project-policy",
+              "credits",
+              "quota",
+              "storage",
+              "metadata",
+              "accounting",
+              "recovery-boundary"
+            ]
+          },
+          "required": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  },
+  "patternProperties": {
+    "^environment_scope$": {
+      "enum": [
+        "physical-production",
+        "rehearsal-5vm"
+      ]
+    }
+  },
+  "if": {
+    "required": [
+      "environment_scope"
+    ],
+    "properties": {
+      "environment_scope": {
+        "const": "rehearsal-5vm"
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "limits": {
+        "properties": {
+          "payg": {
+            "properties": {
+              "gpus": {
+                "const": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

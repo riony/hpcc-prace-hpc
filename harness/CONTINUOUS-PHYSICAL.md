@@ -78,11 +78,13 @@ process ends, but the cluster lease and private campaign records remain held.
 ## Operator preparation in a later owned window
 
 Use a clean reviewed full source SHA, pinned Python 3.12 / NeMo 1.9.0 and the
-existing controller setup. `plan` and the default `start` are local previews:
+existing controller setup. `plan` and the default `start` are local previews.
+
+Follow the [source checkout instructions](README.md#source-checkout) before the first preview.
 
 ```sh
-python3 -m harness.continuous plan --config /PRIVATE/continuous.json
-python3 -m harness.continuous start --config /PRIVATE/continuous.json
+python3 -B -m harness.continuous plan --config /PRIVATE/continuous.json
+python3 -B -m harness.continuous start --config /PRIVATE/continuous.json
 ```
 
 Copy `harness/examples/continuous-permission.json.example` to a private canonical
@@ -161,7 +163,7 @@ Preflight is mandatory and refuses unprepared/unreachable/mismatched state.
 The explicit foreground start is:
 
 ```sh
-python3 -m harness.continuous start --config /PRIVATE/continuous.json --execute
+python3 -B -m harness.continuous start --config /PRIVATE/continuous.json --execute
 ```
 
 For a later approved detached workstation run, a time-limited user unit can keep
@@ -174,10 +176,10 @@ systemd-run --user --unit=prace-continuous-night-one --collect \
   --working-directory=/ABSOLUTE/CLEAN/CHECKOUT \
   --property=Restart=no --property=RuntimeMaxSec=36200 \
   systemd-inhibit --what=sleep --mode=block --why='PRACE owned recording' \
-  /ABSOLUTE/NAT/VENV/bin/python -m harness.continuous start \
+  /ABSOLUTE/NAT/VENV/bin/python -B -m harness.continuous start \
   --config /PRIVATE/continuous.json --execute
-python3 -m harness.continuous status --config /PRIVATE/continuous.json
-python3 -m harness.continuous stop --config /PRIVATE/continuous.json
+python3 -B -m harness.continuous status --config /PRIVATE/continuous.json
+python3 -B -m harness.continuous stop --config /PRIVATE/continuous.json
 ```
 
 Check local user-systemd and sleep-inhibitor permissions during the attended

@@ -6,7 +6,7 @@ script(1) with timing (output and input), so it can be replayed first person and
   pov-drive.py <user> <name> <commands.txt> [--ids-from <earlier name>]       (run in a private directory)
 
 Keys: ~/.config/prace-lab/synthetic-keys/<user>_ed25519. The login pod's pinned host key: $PRACE_PRACE_KNOWN_HOSTS
-(default ~/.config/prace-lab/prace-login.known_hosts). Files: <name>.tm, <name>.out, <name>.in (private: the
+(default ~/.config/prace-lab/example-login.known_hosts). Files: <name>.tm, <name>.out, <name>.in (private: the
 .out/.in headers carry the full ssh command); tools/session-export.py turns them into dashboard evidence.
 
 commands.txt: one command per line ('#' lines are pauses for narration, not typed). With --ids-from, job
@@ -16,7 +16,7 @@ from pathlib import Path
 os.umask(0o077)
 
 HERE = os.getcwd()                              # recordings are written to the current directory
-KNOWN = os.environ.get("PRACE_PRACE_KNOWN_HOSTS", os.path.expanduser("~/.config/prace-lab/prace-login.known_hosts"))
+KNOWN = os.environ.get("PRACE_PRACE_KNOWN_HOSTS", os.path.expanduser("~/.config/prace-lab/example-login.known_hosts"))
 user, name, cmdfile = sys.argv[1:4]
 ids_from = sys.argv[sys.argv.index("--ids-from") + 1] if "--ids-from" in sys.argv else None
 if not re.fullmatch(r"[a-z_][a-z0-9_-]*", user) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", name):
@@ -26,7 +26,7 @@ if any(Path(f"{name}.{ext}").exists() for ext in ("tm", "in", "out")):
 key = os.path.expanduser(f"~/.config/prace-lab/synthetic-keys/{user}_ed25519")
 ssh = ["ssh", "-tt", "-o", "BatchMode=yes", "-o", f"UserKnownHostsFile={KNOWN}",
        "-o", "StrictHostKeyChecking=yes", "-o", "IgnoreUnknown=WarnWeakCrypto", "-o", "WarnWeakCrypto=no-pq-kex",
-       "-i", key, "-p", "32222", f"{user}@prace-login.example-tailnet.ts.net"]
+       "-i", key, "-p", "32222", f"{user}@example-login.example-tailnet.ts.net"]
 argv = ["script", "-q", "-e", "--log-timing", f"{HERE}/{name}.tm", "--log-out", f"{HERE}/{name}.out",
         "--log-in", f"{HERE}/{name}.in", "-c", " ".join(shlex.quote(a) for a in ssh)]
 PROMPT = re.compile(rb"\$ $")

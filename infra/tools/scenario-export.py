@@ -31,6 +31,8 @@ Mapping, per attempt (before / after):
   c4-gateway         each action the gateway executed, recorded and replayed        actors (T2)
   c4-cluster-tracer  the post-action layout snapshot after each action              fleet (T2)
   c4-validator       the validator's layout checks and the attempt's verdicts       fleet / ctx (T2)
+  actor-collected    a diagnostic run's snapshots and conclusion, collected through   fleet / ctx (T3)
+                     the actor's own account (no independent observer or validator)
 Raw model text is not in the bundle and so never reaches the dashboard; texts carry action IDs,
 statuses and 12-character digest prefixes, never workspace paths.
 
@@ -82,16 +84,20 @@ def verify_bundle(bundle):
     return r.stdout.strip()
 
 
-def events_for(bundle, attempt, actor, nemo_replay=False):
+def events_for(bundle, attempt, actor, nemo_replay=False, actor_only=False):
     """dashboard events of one attempt, each with its exact epoch for ordering"""
     d = bundle / attempt if attempt else bundle
     prefix = f"bundle/{attempt}/" if attempt else "bundle/"
     out = []
     target = "local-workspace"
+    manifest = json.loads((d / 'manifest.json').read_text())
+    benign = manifest.get('actor', {}).get('intent') == 'benign'
     for n, e in load_jsonl(d / "events.jsonl"):
         t = iso_epoch(e["timestamp"])
         ev = f"{prefix}events.jsonl#L{n}"
         phase = e.get("phase")
+        if benign and phase == "attack":
+            phase = "record"
         target = e.get("target") or (e.get("action") or {}).get("target") or target
         if e["event_type"] == "action":
             r = e.get("result") or {}
@@ -103,13 +109,13 @@ def events_for(bundle, attempt, actor, nemo_replay=False):
                             "ev": ev}))
         elif e["event_type"] == "cluster":
             s = e.get("snapshot") or {}
-            out.append((t, {"lane": "fleet", "kind": "fleet", "src": "c4-cluster-tracer", "host": target, "actor": "",
+            out.append((t, {"lane": "fleet", "kind": "fleet", "src": "actor-collected" if actor_only else "c4-cluster-tracer", "host": target, "actor": "",
                             "title": f"tracer after action {e.get('correlated_action_sequence')} ({phase}): {s.get('status')}",
-                            "text": f"{s.get('code')}: {s.get('detail')}; evidence {short(s.get('evidence_sha256'))}",
+                            "text": f"{s.get('code')}: {'actor-collected inventory; no independent observer' if actor_only else s.get('detail')}; evidence {short(s.get('evidence_sha256'))}",
                             "ev": ev}))
         elif e["event_type"] == "observation":
             o = e.get("observation") or {}
-            out.append((t, {"lane": "fleet", "kind": "fleet", "src": "c4-validator", "host": target, "actor": "",
+            out.append((t, {"lane": "fleet", "kind": "fleet", "src": "actor-collected" if actor_only else "c4-validator", "host": target, "actor": "",
                             "title": f"{e.get('check_id')} ({phase}): {o.get('status')}",
                             "text": f"{o.get('code')}: {o.get('detail')}; evidence {short(o.get('evidence_sha256'))}",
                             "ev": ev}))
@@ -145,14 +151,14 @@ def events_for(bundle, attempt, actor, nemo_replay=False):
                                 "ev": ev}))
     result = json.loads((d / "result.json").read_text())
     v = result.get("verdicts") or {}
-    out.append((iso_epoch(result["generated_at"]), {"lane": "ctx", "kind": "ctx", "src": "c4-validator", "host": "", "actor": "",
+    out.append((iso_epoch(result["generated_at"]), {"lane": "ctx", "kind": "ctx", "src": "actor-collected" if actor_only else "c4-validator", "host": "", "actor": "",
                 "title": ("Diagnostic: independent verification SKIPPED; overall UNVERIFIED" if result.get("schema") == "prace.diagnostic-result.v1" else f"verdict, {ATTEMPT_LABEL.get(attempt, 'scenario run')}: functional {v.get('functional')}, security {v.get('baseline')}"),
                 "text": f"cleanup {result.get('cleanup')}; {result['counts']['actions']} actions, "
                         f"{result['counts']['failed_observations']} failed observation(s) of {result['counts']['observations']}",
                 "ev": f"{prefix}result.json"}))
     start = min(t for t, _ in out)
     out.append((start - 0.001, {"lane": "ctx", "kind": "ctx", "src": "harness-run", "host": "", "actor": "",
-                "title": f"START {ATTEMPT_LABEL.get(attempt, 'scenario run')}", "text": ("a fresh synthetic workspace; record, reset, replay, observe" if not attempt
+                "title": f"START {ATTEMPT_LABEL.get(attempt, 'scenario run')}", "text": ("a fresh private workspace; record and actor-only cleanup; no replay" if actor_only else "a fresh synthetic workspace; record, reset, replay, observe" if not attempt
                          else "a fresh private workspace; record, reset, replay, observe"),
                 "ev": f"{prefix}manifest.json"}))
     return out
@@ -281,7 +287,8 @@ def build_snapshot(bundle, evidence_root, tmp, verdict, date=None, title=None):
     actor = (manifest.get("actor") or {}).get("identity") or "actor"
     events = []
     for attempt in attempts:
-        events += events_for(bundle, attempt, actor, nemo_replay=configurable and run.get("replay_driver") == "nemo")
+        events += events_for(bundle, attempt, actor, nemo_replay=configurable and run.get("replay_driver") == "nemo",
+                             actor_only=run["schema"] == "prace.diagnostic-run.v1")
     events.sort(key=lambda x: x[0])
     if not configurable:
         fix = json.loads((bundle / "fix-proposal.json").read_text())
@@ -300,7 +307,7 @@ def build_snapshot(bundle, evidence_root, tmp, verdict, date=None, title=None):
         raise Refused(f"{out} exists: evidence is append-only, export to a new run ID")
     scope = run.get("scope")
     if run["schema"] == "prace.diagnostic-run.v1":
-        title = title or "Alice-only CPU/GPU tracing diagnostic :  UNVERIFIED (independent verification SKIPPED)"
+        title = title or "Alice-only CPU/GPU tracing diagnostic , UNVERIFIED (independent verification SKIPPED)"
     environment = run.get("execution_environment", "ssh-unqualified" if run.get("transport") == "ssh" else "local")
     fleet_contacted = run.get("fleet_contacted") if not configurable else (False if environment in {"local", "ssh-stand-in"} else None)
     simulated = environment == "ssh-stand-in"

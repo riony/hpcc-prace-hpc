@@ -176,7 +176,7 @@ class Client(unittest.TestCase):
 
     def test_only_a_plain_loopback_service_url_is_accepted(self):
         for url in ("http://10.0.0.5:8000", "https://127.0.0.1:8000", "http://127.0.0.1:8000/x",
-                    "http://user@127.0.0.1:8000", "http://prace-login:8000"):
+                    "http://user@127.0.0.1:8000", "http://example-login:8000"):
             with self.assertRaises(client.Refused, msg=url):
                 client.Service(url)
         self.assertEqual(client.Service("http://[::1]:8000").url, "http://[::1]:8000")

@@ -87,22 +87,49 @@ full-cluster restoration, production acceptance or independent off-node observat
 Repair/replay interfaces are retained; do not equate interfaces or unit tests
 with a completed physical repair-and-replay qualification.
 
-Run the portable checks with Python 3.12 from a Git checkout (the harness
-deliberately refuses to run without source provenance):
+Run the portable checks from a fresh Git checkout on Linux x86-64 with
+Python 3.12. Keep the virtual environment outside the checkout. The first
+run downloads tools, charts and an Ansible collection. These checks use
+local fixtures and do not start the kind demo.
 
 ```bash
-python3 -m venv .venv
-. .venv/bin/activate
-pip install -r requirements-dev.txt
+python3.12 -m venv "$HOME/.venvs/prace-public"
+. "$HOME/.venvs/prace-public/bin/activate"
+python -m pip install -r requirements-dev.txt
+python -B tools/bootstrap-tools.py
+export PATH="$HOME/.local/state/hpcc-prace-hpc-public/tools:$PATH"
 bash tools/check.sh
 ```
 
+To run the separate infrastructure suite, install the system packages
+`acl` and `rsync` and use a filesystem that supports POSIX ACLs. In the
+same shell, reuse the chart and collection caches from the previous step.
+
+```bash
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/hpcc-prace-hpc-public"
+export ANSIBLE_COLLECTIONS_PATH="$cache/collections"
+export PRACE_SLURM_CHART="$cache/charts/slurm-1.2.2.tgz"
+export PRACE_TEST_PORTABLE_METADATA=1 PYTHONDONTWRITEBYTECODE=1
+python -B tools/check-infra.py
+```
+
 GitHub Actions runs these checks, a separate local-kind integration job, and
-all 39 retained infrastructure test scripts in an `infra-tests` job. That job
+all 41 retained infrastructure test scripts in an `infra-tests` job. That job
 uses local/fake transports, pinned Helm charts and Ansible; privileged-only
 cases may explicitly skip and do not constitute physical qualification.
 Optional NeMo dependencies and their additional tests are documented in
 `harness/README.md`. Tests requiring NeMo or root explicitly skip without them.
+
+## Offline multi-worker example
+
+The [render fixture](infra/fixtures/multi-worker/README.md) builds a synthetic
+inventory for one, two and eight native CPU workers. It checks that each worker
+survives the Helm render and that reopening restores the saved partition state.
+This example uses local templates and does not connect to a cluster.
+
+For a campaign, follow the [source checkout instructions](harness/README.md#source-checkout).
+Keep generated files outside the checkout. An actor-only
+diagnostic keeps the label `UNVERIFIED` when exported for replay.
 
 ## Advanced roles
 

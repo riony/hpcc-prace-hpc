@@ -409,9 +409,9 @@ def main(argv=None):
             print(json.dumps({'execute': False, 'session_id': config['session_id'], 'followup_id': followup['followup_id'],
                 'operations': ['scoped ACL repair', 'exact OS probe', 'model-free NeMo replay', 'legitimate access regression'],
                 'reset_pending': True, 'restore_verified': False, 'lease_released': False})); return 0
-        revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=C.ROOT, text=True).strip()
-        require(re.fullmatch(r'[0-9a-f]{40}', revision) and not subprocess.check_output(['git', 'status', '--porcelain'], cwd=C.ROOT),
-                'clean reviewed source required')
+        revision = C.SP.head(C.ROOT)
+        require(re.fullmatch(r'[0-9a-f]{40}', revision), 'clean reviewed source required')
+        C.SP.verify(C.ROOT, revision)
         followup['_revision'] = revision
         require(subprocess.check_output([config['nat_python'], '-c',
             'import importlib.metadata; print(importlib.metadata.version("nvidia-nat"))'], env=C.runtime_env(),

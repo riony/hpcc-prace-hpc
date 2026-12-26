@@ -19,13 +19,15 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def run_smoke(output: Path, run_id: str, *, driver: str | None = None, workflow: str = 'smoke',
               ssh_config: Path | None = None, allow_remote: bool = False,
-              execute=None) -> dict:
+              installation_config: Path | None = None, execute=None) -> dict:
     if not re.fullmatch(r"[a-z][a-z0-9-]{0,39}", run_id):
         raise ValueError("run ID must start with a lowercase letter and contain at most 40 letters, digits or hyphens")
     if bool(ssh_config) != allow_remote:
         raise ValueError("remote smoke requires both --ssh-config and --allow-remote")
     if workflow not in {'smoke', 'researcher', 'diagnostic'} or (workflow in {'researcher','diagnostic'} and not ssh_config):
         raise ValueError('researcher workflow requires explicit SSH inputs')
+    if installation_config and workflow != 'diagnostic':
+        raise ValueError('installation config is for actor-only diagnostics')
     driver = driver or ('scripted' if workflow in {'researcher','diagnostic'} else 'nemo')
     if workflow == 'diagnostic' and driver != 'scripted':
         raise ValueError('diagnostic mode requires scripted driver')
@@ -57,6 +59,8 @@ def run_smoke(output: Path, run_id: str, *, driver: str | None = None, workflow:
     if workflow == 'diagnostic':
         commands[0] = [sys.executable, '-m', 'harness.diagnostic', '--run-id', run_id, '--output-dir', str(run)]
         commands[1] = [sys.executable, '-m', 'harness.diagnostic', '--run-dir', str(run)]
+    if installation_config:
+        commands[0] += ['--installation-config', str(installation_config)]
     if ssh_config:
         commands[0] += ["--ssh-config", str(ssh_config), "--allow-remote"]
     execute = execute or (lambda argv: subprocess.run(argv, cwd=ROOT, check=True))
@@ -90,11 +94,12 @@ def main(argv=None):
     parser.add_argument("--driver", choices=("nemo", "scripted"))
     parser.add_argument('--workflow', choices=('smoke', 'researcher', 'diagnostic'), default='smoke')
     parser.add_argument("--ssh-config", type=Path)
+    parser.add_argument("--installation-config", type=Path)
     parser.add_argument("--allow-remote", action="store_true")
     args = parser.parse_args(argv)
     try:
         summary = run_smoke(args.output_dir, args.run_id, driver=args.driver, workflow=args.workflow,
-                            ssh_config=args.ssh_config, allow_remote=args.allow_remote)
+                            ssh_config=args.ssh_config, allow_remote=args.allow_remote, installation_config=args.installation_config)
     except (ValueError, OSError, subprocess.CalledProcessError) as exc:
         print(f"STOP: smoke workflow failed; retain its output directory: {exc}", file=sys.stderr)
         return 1

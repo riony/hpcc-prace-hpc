@@ -9,7 +9,7 @@ user=$1 name=$2; shift 2
 [[ "$user" =~ ^[a-z_][a-z0-9_-]*$ && "$name" =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]] || exit 2
 for ext in tm out in; do [[ ! -e "$name.$ext" ]] || { echo "Recording exists" >&2; exit 1; }; done
 here=$PWD                                       # recordings go to the current (private) directory
-known=${PRACE_PRACE_KNOWN_HOSTS:-$HOME/.config/prace-lab/prace-login.known_hosts}
+known=${PRACE_PRACE_KNOWN_HOSTS:-$HOME/.config/prace-lab/example-login.known_hosts}
 key=$HOME/.config/prace-lab/synthetic-keys/${user}_ed25519
 ssh_cmd=(ssh -tt -o BatchMode=yes -o "UserKnownHostsFile=$known" -o StrictHostKeyChecking=yes
          -o IgnoreUnknown=WarnWeakCrypto -o WarnWeakCrypto=no-pq-kex -i "$key" -p 32222 "$contributor@example.org")

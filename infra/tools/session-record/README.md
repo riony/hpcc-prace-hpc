@@ -13,7 +13,7 @@ For demonstrations of normal use (7 Oct): a user's session on the PRACE login po
 
 **Prerequisites:**
 - the synthetic user's key in `~/.config/prace-lab/synthetic-keys/`;
-- the login pod's pinned host key in `~/.config/prace-lab/prace-login.known_hosts` (SHA256 `A2TvL2ywQQ0yHOARIf7vl+5CP0AhPhOvlVfBnYTy848`, recorded in the 6 Oct keys window).
+- the login pod's pinned host key in `~/.config/prace-lab/example-login.known_hosts` (SHA256 `A2TvL2ywQQ0yHOARIf7vl+5CP0AhPhOvlVfBnYTy848`, recorded in the 6 Oct keys window).
 
 Run in a private directory outside the checkout. The raw recordings stay private, because their headers carry the full ssh command. The exported folder keeps only the screen (asciicast) and the typed commands.
 

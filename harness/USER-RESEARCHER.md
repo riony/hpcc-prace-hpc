@@ -20,7 +20,7 @@ adopted or reset by setup. No administrator account is involved.
 Use a clean committed checkout. Keep the SSH JSON outside git, mode 0600, with
 three separate keys, pinned known hosts and the exact helper paths above. The
 identities are `syn-alice`, `syn-tracer`, and `syn-observer`; aliases such as
-`syn-alice@prace-login` use the existing SSH port configuration.
+`syn-alice@example-login` use the existing SSH port configuration.
 
 ```bash
 python3 -m harness.user_setup --ssh-config /private/ssh.json \

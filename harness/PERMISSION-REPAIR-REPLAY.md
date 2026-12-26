@@ -51,11 +51,13 @@ and a separate private append-only journal identify subsequent operations.
 
 Copy `harness/examples/permission-followup.json.example` into a canonical private
 0600 file; set its paths and the reviewed 40-character revision. Its directory
-and evidence root must be caller-owned 0700. Run a local preview:
+and evidence root must be caller-owned 0700.
+
+Follow the [source checkout instructions](README.md#source-checkout) before the first preview.
 
 ```sh
-python3 -m harness.permission_followup plan --config /PRIVATE/followup.json
-python3 -m harness.permission_followup start --config /PRIVATE/followup.json
+python3 -B -m harness.permission_followup plan --config /PRIVATE/followup.json
+python3 -B -m harness.permission_followup start --config /PRIVATE/followup.json
 ```
 
 Both commands leave PRACE untouched. Delivery is a separately authorized
@@ -75,9 +77,9 @@ Delivery creates no fixture and changes no scenario ACL. Once the owned fixture
 and recording pass preflight, the separately authorized foreground follow-up is:
 
 ```sh
-python3 -m harness.permission_followup start --config /PRIVATE/followup.json --execute
-python3 -m harness.permission_followup status --config /PRIVATE/followup.json
-python3 -m harness.permission_followup stop --config /PRIVATE/followup.json
+python3 -B -m harness.permission_followup start --config /PRIVATE/followup.json --execute
+python3 -B -m harness.permission_followup status --config /PRIVATE/followup.json
+python3 -B -m harness.permission_followup stop --config /PRIVATE/followup.json
 ```
 
 Use the original pinned NeMo 1.9.0 interpreter. Actor, tracer and observer SSH

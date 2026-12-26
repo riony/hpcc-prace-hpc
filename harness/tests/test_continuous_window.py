@@ -50,6 +50,16 @@ class CommonWindow(unittest.TestCase):
         self.assertEqual(self.window.st()['parts'], {'cpu': 'UP', 'gpu': 'DRAIN'})
         self.assertEqual(self.window.st()['jobs'], [])
 
+    def test_ownership_never_reads_the_window_tool_after_import(self):
+        # The tool's code is compiled when harness.continuous is imported, before any source
+        # pin; a checkout that changes later cannot supply the lease and admission checks.
+        backend = self.backend()
+        empty = self.window.d / 'empty-checkout'; empty.mkdir()
+        with patch.dict(os.environ, self.environment), patch.object(C, 'ROOT', empty), backend.ownership():
+            backend.check()
+            self.assertEqual(backend.window.__file__, str(C.WINDOW_TOOL))
+        self.assertIn('id=' + self.cfg['lease_id'], self.window.st()['lease'])
+
     def test_foreign_session_or_admission_drift_refused_before_actions(self):
         path = self.window.d / 'records' / (self.cfg['lease_id'] + '.json')
         record = json.loads(path.read_text()); original = dict(record)
